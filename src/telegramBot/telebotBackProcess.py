@@ -53,6 +53,7 @@ class BackgroundReservationProcess:
         # New parameters with defaults for backward compatibility
         self.passenger_count = int(sys.argv[11]) if len(sys.argv) > 11 else 1
         self.seat_strategy = sys.argv[12] if len(sys.argv) > 12 else "consecutive"
+        self.avoid_family_seats = sys.argv[13].lower() == 'true' if len(sys.argv) > 13 else False
 
         # Parse train type
         self.train_type = self._parse_train_type(self.train_type_str)
@@ -64,6 +65,7 @@ class BackgroundReservationProcess:
         self.payment_reminder = PaymentReminderService(self.storage, self.telegram)
         self.multi_reminder = MultiReservationReminderService(self.storage, self.telegram)
         self.korail = KorailService()
+        self.korail.avoid_family_seats = self.avoid_family_seats
 
         logger.info(f"Redis storage connected: {settings.REDIS_HOST}:{settings.REDIS_PORT}")
 

@@ -83,6 +83,8 @@ class ConversationHandler:
         elif progress == UserProgress.PASSENGER_COUNT_INPUT_SUCCESS:
             self._handle_seat_strategy_input(chat_id, text, session)
         elif progress == UserProgress.SEAT_STRATEGY_INPUT_SUCCESS:
+            self._handle_family_seat_avoid_input(chat_id, text, session)
+        elif progress == UserProgress.FAMILY_SEAT_AVOID_INPUT_SUCCESS:
             self._handle_final_confirmation(chat_id, text, session)
         else:
             logger.error(f"Unknown progress state: {progress}")
@@ -342,9 +344,10 @@ class ConversationHandler:
         else:
             # Single passenger, skip seat strategy
             session.train_info['seatStrategy'] = 'consecutive'
+            session.train_info['seatStrategyShow'] = '1명'
             session.last_action = UserProgress.SEAT_STRATEGY_INPUT_SUCCESS
             self.storage.save_user_session(session)
-            self._show_final_confirmation(chat_id, session)
+            self._ask_family_seat_avoid(chat_id)
 
     def _handle_seat_strategy_input(self, chat_id: int, text: str, session: UserSession) -> None:
         """Handle seat strategy selection."""
@@ -363,12 +366,32 @@ class ConversationHandler:
         session.last_action = UserProgress.SEAT_STRATEGY_INPUT_SUCCESS
         self.storage.save_user_session(session)
 
+        self._ask_family_seat_avoid(chat_id)
+
+    def _ask_family_seat_avoid(self, chat_id: int) -> None:
+        """가족석 회피 여부 질문."""
+        from telegramBot.messages import Messages
+        self.telegram.send_message(chat_id, Messages.REQUEST_FAMILY_SEAT_AVOID)
+
+    def _handle_family_seat_avoid_input(self, chat_id: int, text: str, session: UserSession) -> None:
+        """Handle family seat avoidance selection."""
+        if text.strip() not in ['1', '2']:
+            self.telegram.send_message(chat_id, "1 또는 2를 입력해주세요.\n1: 회피 / 2: 상관없음")
+            return
+
+        avoid = (text.strip() == '1')
+        session.train_info['avoidFamilySeat'] = avoid
+        session.train_info['avoidFamilySeatShow'] = '회피' if avoid else '상관없음'
+        session.last_action = UserProgress.FAMILY_SEAT_AVOID_INPUT_SUCCESS
+        self.storage.save_user_session(session)
         self._show_final_confirmation(chat_id, session)
 
     def _show_final_confirmation(self, chat_id: int, session: UserSession) -> None:
         """Show final confirmation summary."""
         passenger_count = session.train_info.get('passengerCount', 1)
         seat_strategy_display = session.train_info.get('seatStrategyShow', '1명')
+
+        avoid_family_seat_display = session.train_info.get('avoidFamilySeatShow', '상관없음')
 
         from telegramBot.messages import Messages
         summary = Messages.CONFIRM_RESERVATION.format(
@@ -380,7 +403,8 @@ class ConversationHandler:
             trainTypeShow=session.train_info['trainTypeShow'],
             specialInfoShow=session.train_info['specialInfoShow'],
             passengerCount=passenger_count,
-            seatStrategy=seat_strategy_display
+            seatStrategy=seat_strategy_display,
+            avoidFamilySeat=avoid_family_seat_display
         )
         self.telegram.send_message(chat_id, summary)
 
@@ -414,7 +438,8 @@ class ConversationHandler:
             special_option=session.train_info['specialInfo'],
             special_option_display=session.train_info['specialInfoShow'],
             passenger_count=session.train_info.get('passengerCount', 1),
-            seat_strategy=session.train_info.get('seatStrategy', 'consecutive')
+            seat_strategy=session.train_info.get('seatStrategy', 'consecutive'),
+            avoid_family_seats=session.train_info.get('avoidFamilySeat', False)
         )
 
         # Update session

@@ -1,4 +1,5 @@
 """Korail API service wrapper."""
+import re
 import time
 from typing import Optional, List
 from korail2 import (
@@ -10,6 +11,28 @@ from config.settings import settings
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
+
+# 가족석 회피 목록 (서로 마주보는 자리)
+# 1호차, 6~18호차의 8A~8D, 9A~9D
+_FAMILY_SEAT_ROWS = {8, 9}
+_FAMILY_SEAT_COLS = {'A', 'B', 'C', 'D'}
+_FAMILY_SEAT_CARS = {1} | set(range(6, 19))
+
+
+def _is_family_seat(car_no: str, seat_no: str) -> bool:
+    """예약된 좌석이 가족석(마주보는 자리)인지 확인."""
+    try:
+        car = int(car_no)
+        if car not in _FAMILY_SEAT_CARS:
+            return False
+        match = re.search(r'(\d+)([A-Da-d])', seat_no)
+        if not match:
+            return False
+        row = int(match.group(1))
+        col = match.group(2).upper()
+        return row in _FAMILY_SEAT_ROWS and col in _FAMILY_SEAT_COLS
+    except (ValueError, TypeError, AttributeError):
+        return False
 
 
 class KorailService:
@@ -25,6 +48,7 @@ class KorailService:
         self._last_login_time: float = 0
         self._relogin_interval: int = 30 * 60  # 30 minutes
         self._relogin_count: int = 0
+        self.avoid_family_seats: bool = False
 
         # Log class methods to verify correct version is loaded
         logger.debug(f"KorailService initialized with methods: {[m for m in dir(self) if not m.startswith('_')]}")
@@ -238,6 +262,19 @@ class KorailService:
                 logger.info(f"  Reservation details: {reservation}")
                 if hasattr(reservation, 'rsv_id'):
                     logger.info(f"  Reservation ID: {reservation.rsv_id}")
+
+                # 가족석(마주보는 자리) 회피 체크
+                car_no = getattr(reservation, 'car_no', None)
+                seat_no = getattr(reservation, 'seat_no', None)
+                if self.avoid_family_seats and car_no and seat_no and _is_family_seat(car_no, seat_no):
+                    logger.info(f"🚫 가족석 감지 ({car_no}호차 {seat_no}) - 취소 후 재시도")
+                    try:
+                        self._korail_instance.cancel(reservation)
+                        logger.info(f"  취소 완료, 다음 열차 시도")
+                    except Exception as cancel_err:
+                        logger.error(f"  취소 실패: {cancel_err}")
+                    return None
+
                 return reservation
             else:
                 logger.debug(f"Reservation returned None (no seats available)")

@@ -37,7 +37,7 @@ make run         # 실행
 brew install mise
 
 # 2. 환경 변수 설정
-cp .env.default .env
+cp .env.example .env
 # .env 파일을 열어서 BOTTOKEN 등 실제 값으로 수정
 
 # 3. mise 활성화 (자동으로 .env.default와 .env 로드)
@@ -80,72 +80,58 @@ python src/app.py
 - `make run` - 애플리케이션 실행
 - `make shell` - pipenv shell 진입
 - `make test` - 전체 테스트 실행
-- `make test-api` - API 엔드포인트 테스트만 실행
-- `make test-logic` - Korail 로직 테스트만 실행
 - `make requirements` - requirements.txt 생성
 
-### Docker 배포
+### WSL (Windows Subsystem for Linux)
+
+Windows 환경에서 WSL을 통해 실행하는 방법입니다.
+
+### Docker Compose
+
+#### 배포용 (DockerHub 이미지 사용)
+
+코드 수정 없이 바로 실행하는 경우입니다.
 
 ```bash
-# 1. requirements.txt 생성 (Pipfile에서)
-make requirements
+# 1. docker-compose.yml의 app 서비스가 image를 사용하는지 확인
+#    image: geunsam2/korailbot:latest
 
-# 2. Docker 이미지 빌드
-make build
+# 2. 환경 변수 파일 설정
+cp .env.example .env
+# .env 파일에서 BOTTOKEN 값 수정
 
-# 3. 실행
-docker run -dit \
-  -e BOTTOKEN=[텔레그램봇토큰] \
-  -e ALLOW_LIST=[허용할전화번호목록] \
-  -p 8080:8080 \
-  geunsam2/korailbot:v3
+# 3. 실행 (Redis 포함 자동 실행)
+docker-compose up -d
 
-# 또는 (관리자 편의 로그인 사용)
-docker run -dit \
-  -e BOTTOKEN=[텔레그램봇토큰] \
-  -e ALLOW_LIST=[허용할전화번호목록] \
-  -e USERID=[코레일ID] \
-  -e USERPW=[코레일비밀번호] \
-  -p 8080:8080 \
-  geunsam2/korailbot:v3
+# 4. 로그 확인
+docker-compose logs -f app
+
+# 5. 종료
+docker-compose down
 ```
 
-### 환경변수
+#### 개발용 (로컬 코드 빌드)
 
-| 변수명 | 필수 | 설명 |
-|--------|------|------|
-| `BOTTOKEN` | ✅ | 텔레그램 봇 토큰 |
-| `ALLOW_LIST` | ❌ | 허용할 사용자 전화번호 목록 (쉼표로 구분) |
-| `USERID` | ❌ | 관리자 편의 로그인용 코레일 ID |
-| `USERPW` | ❌ | 관리자 편의 로그인용 코레일 비밀번호 |
-
-## 개발 워크플로우
-
-### 테스트 실행
+`src/` 코드를 수정한 경우 로컬에서 직접 빌드하여 실행합니다.
 
 ```bash
-# 전체 테스트 실행
-make test
+# 1. docker-compose.yml의 app 서비스를 build 방식으로 변경
+#    (image: 줄을 build: . 으로 교체)
 
-# API 엔드포인트 테스트만 실행
-make test-api
+# 2. 환경 변수 파일 설정
+cp .env.example .env
+# .env 파일에서 BOTTOKEN 값 수정
 
-# Korail 로직 테스트만 실행
-make test-logic
+# 3. 로컬 코드로 빌드 후 실행
+docker-compose up --build -d
+
+# 4. 로그 확인
+docker-compose logs -f app
+
+# 코드 수정 후 재빌드
+docker-compose down
+docker-compose up --build -d
 ```
-
-**테스트 구성:**
-- `tests/test_api.py` - Flask API 엔드포인트 테스트
-  - `/telebot` 엔드포인트 존재 확인
-  - `/check_payment` 엔드포인트 존재 확인
-  - CORS 헤더 확인
-  - 404 에러 처리 확인
-
-- `tests/test_korail_logic.py` - Korail 예약 로직 테스트
-  - korail2 라이브러리 import 확인
-  - 필수 클래스 (Korail, TrainType, ReserveOption) 확인
-  - Flask 및 Telegram Bot 의존성 확인
-  - 결제 리마인더 시간 설정 (10분, 10초 간격) 확인
 
 ### 의존성 추가 시
 ```bash

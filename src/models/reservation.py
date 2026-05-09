@@ -19,6 +19,7 @@ class TrainSearchParams:
     special_option_display: str = "GENERAL_FIRST"
     passenger_count: int = 1  # Number of adult passengers (1-9)
     seat_strategy: str = "consecutive"  # "consecutive" or "random"
+    avoid_family_seats: bool = False  # 가족석(마주보는 자리) 회피 여부
 
     def validate(self) -> tuple[bool, Optional[str]]:
         """

@@ -73,7 +73,8 @@ class ReservationService:
                 str(chat_id),
                 search_params.max_dep_time,
                 str(search_params.passenger_count),
-                search_params.seat_strategy
+                search_params.seat_strategy,
+                str(search_params.avoid_family_seats)
             ]
 
             # Start background process

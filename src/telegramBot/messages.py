@@ -155,6 +155,20 @@ class Messages:
 예) 2명이 탑승하는 경우: 2
 """
 
+    REQUEST_FAMILY_SEAT_AVOID = """✅ 좌석 배치 완료
+
+🚫 가족석 회피 여부를 선택해주세요.
+
+마주보는 가족석 위치:
+• 1호차: 8A~8D, 9A~9D
+• 6~18호차: 8A~8D, 9A~9D
+
+1️⃣ 회피 (가족석 배정 시 취소 후 재예약)
+2️⃣ 상관없음
+
+숫자를 입력하세요: 1 또는 2
+"""
+
     REQUEST_SEAT_STRATEGY = """✅ 인원수 입력 완료 (총 {count}명)
 
 🪑 좌석 배치 방식을 선택해 주십시오.
@@ -186,6 +200,7 @@ class Messages:
 💺 좌석: {specialInfoShow}
 👥 인원: {passengerCount}명
 🪑 배치: {seatStrategy}
+🚫 가족석: {avoidFamilySeat}
 ━━━━━━━━━━━━━━━━━━━━
 
 • Y 또는 예 → 예약 시작
